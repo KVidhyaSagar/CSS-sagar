@@ -35,7 +35,7 @@ export default function Home() {
       if(e.type==='log'&&e.message)setLogs(old=>[...old,e.message!].slice(-150));
       if(e.type==='page'&&e.page){setPages(old=>[...old,e.page!]);setProgress(p=>({...p,done:p.done+1,domain:e.page!.domain}));}
       if(e.type==='progress'&&e.totals)setProgress(p=>({...p,total:e.totals!.pages,domain:e.domain||p.domain}));
-      if(e.type==='error'&&e.error)setError(old=>old?old+'; '+e.error:e.error);
+      if(e.type==='error'&&e.error)setError(old=>old ? old+'; '+(e.error ?? '') : (e.error ?? ''));
       if(e.type==='done'){setFinished(true);setLogs(old=>[...old,e.message||'Crawl completed.']);}
     }}
    } catch(e){setError(e instanceof Error?e.message:'Unexpected crawler error');setLogs(old=>[...old,'Crawl stopped: '+(e instanceof Error?e.message:'Unexpected error')]);}
