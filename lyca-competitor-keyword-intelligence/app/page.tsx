@@ -137,6 +137,23 @@ export default function Home() {
   const [crawlLogs, setCrawlLogs] = useState<string[]>(['Ready to discover pages from the six tracked domains.']);
   const [crawlProgress, setCrawlProgress] = useState({ done: 0, total: 0 });
   const [lastCrawlAt, setLastCrawlAt] = useState<number | null>(null);
+  const [seoConnection, setSeoConnection] = useState<{
+    providerConfigured: boolean;
+    databaseConfigured: boolean;
+    databaseConnected: boolean;
+    lastSync: { status?: string; completed_at?: string; keyword_count?: number; total_cost?: number; error_message?: string | null } | null;
+    databaseError?: string | null;
+    schedule?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/seo/status', { cache: 'no-store' })
+      .then(response => response.ok ? response.json() : Promise.reject(new Error('Status request failed')))
+      .then(data => { if (!cancelled) setSeoConnection(data); })
+      .catch(() => { if (!cancelled) setSeoConnection(null); });
+    return () => { cancelled = true; };
+  }, []);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -478,6 +495,46 @@ export default function Home() {
           ))}
         </div>
         <div className="domain-footnote">Lyca Mobile is the comparison baseline. VOXI uses its official UK domain, voxi.co.uk.</div>
+      </section>
+
+      <section className="tracked-domains panel" aria-label="Automated SEO data connection">
+        <div className="section-top">
+          <div>
+            <div className="overline">AUTOMATED RANKING DATA</div>
+            <h2>DataForSEO connection</h2>
+          </div>
+          <div className="source-state">
+            {seoConnection?.databaseConnected && seoConnection.providerConfigured
+              ? <><span className="source-dot ready"/> Integration ready</>
+              : <><span className="source-dot pending"/> Setup required</>}
+          </div>
+        </div>
+        <div className="domain-list">
+          <div className="domain-chip">
+            <div className="domain-avatar">D</div>
+            <div className="domain-chip-copy">
+              <strong>DataForSEO API</strong>
+              <small>{seoConnection?.providerConfigured ? 'Credentials configured' : 'DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD missing'}</small>
+            </div>
+            <span className="domain-tag">{seoConnection?.providerConfigured ? 'READY' : 'NOT SET'}</span>
+          </div>
+          <div className="domain-chip">
+            <div className="domain-avatar">DB</div>
+            <div className="domain-chip-copy">
+              <strong>Supabase snapshot database</strong>
+              <small>{seoConnection?.databaseConnected ? 'Database connected' : seoConnection?.databaseConfigured ? 'Database not reachable or schema not installed' : 'SUPABASE_URL / service role key missing'}</small>
+            </div>
+            <span className="domain-tag">{seoConnection?.databaseConnected ? 'READY' : 'NOT SET'}</span>
+          </div>
+        </div>
+        <div className="domain-footnote">
+          {seoConnection?.lastSync?.completed_at
+            ? 'Last sync: ' + new Date(seoConnection.lastSync.completed_at).toLocaleString('en-GB') + ' · ' + formatNumber(Number(seoConnection.lastSync.keyword_count ?? 0)) + ' keyword rows · Status: ' + (seoConnection.lastSync.status ?? 'unknown')
+            : 'No provider ranking snapshot saved yet.'}
+          {' '}Weekly schedule: Monday 03:00 UTC (08:30 India time), once the provider and database credentials are configured.
+        </div>
+        {seoConnection?.databaseError && <div className="domain-footnote">Database check: {seoConnection.databaseError}</div>}
+        <div className="domain-footnote">This connection imports provider-reported UK organic rankings (up to 1,000 keywords per domain, positions 1–100), search volume, keyword difficulty, CPC, intent and ranking URLs. The existing crawler remains a separate page-discovery source.</div>
       </section>
 
       <nav className="workspace-tabs">
