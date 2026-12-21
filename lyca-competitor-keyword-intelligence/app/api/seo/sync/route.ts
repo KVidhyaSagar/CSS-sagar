@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { dataForSeoPost, isCronAuthorized, safeErrorMessage, SEO_DOMAINS, supabaseRequest } from '@/lib/seo-data';
+import { dataForSeoConfigured, dataForSeoPost, isCronAuthorized, safeErrorMessage, SEO_DOMAINS, supabaseConfigured, supabaseRequest } from '@/lib/seo-data';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -89,6 +89,17 @@ async function updateRun(id: string, values: Record<string, unknown>) {
 export async function GET(request: Request) {
   if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: 'Unauthorized. This endpoint is reserved for the Vercel scheduled job.' }, { status: 401 });
+  }
+
+  const missing: string[] = [];
+  if (!dataForSeoConfigured()) missing.push('DATAFORSEO_LOGIN', 'DATAFORSEO_PASSWORD');
+  if (!supabaseConfigured()) missing.push('SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY');
+  if (missing.length) {
+    return NextResponse.json({
+      status: 'setup_required',
+      message: 'The scheduled job is installed but will not call paid APIs until the required credentials are configured.',
+      missing
+    });
   }
 
   const runId = crypto.randomUUID();
