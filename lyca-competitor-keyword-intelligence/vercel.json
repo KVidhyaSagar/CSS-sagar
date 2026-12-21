@@ -2,6 +2,15 @@
   "functions": {
     "app/api/crawl/route.ts": {
       "maxDuration": 60
+    },
+    "app/api/seo/sync/route.ts": {
+      "maxDuration": 60
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/seo/sync",
+      "schedule": "0 3 * * 1"
+    }
+  ]
 }
