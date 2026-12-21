@@ -35,6 +35,7 @@ type SavedPage = CrawledPage & {
   lastSeenAt: number;
   lastScanId: string;
   seenInLatestScan: boolean;
+  newInLatestScan: boolean;
 };
 type CrawlEvent = {
   type: string;
@@ -218,8 +219,14 @@ export default function Home() {
 
   const domainStats = useMemo(() => DOMAINS.map(domain => {
     const records = latestRecords.filter(record => record.domain === domain);
-    const positions = records.map(record => record.position);
-    const keywords = new Set(records.map(record => record.keyword.toLowerCase()));
+    const bestByKeyword = new Map<string, number>();
+    records.forEach(record => {
+      const key = record.keyword.toLowerCase();
+      const current = bestByKeyword.get(key);
+      if (current === undefined || record.position < current) bestByKeyword.set(key, record.position);
+    });
+    const positions = [...bestByKeyword.values()];
+    const keywords = new Set(bestByKeyword.keys());
     return {
       domain,
       count: keywords.size,
@@ -256,7 +263,7 @@ export default function Home() {
     })).sort((a, b) => a.best - b.best);
   }, [latest, previous]);
 
-  const newlyDiscoveredPages = savedPages.filter(page => page.firstSeenAt === page.lastSeenAt && page.seenInLatestScan);
+  const newlyDiscoveredPages = savedPages.filter(page => page.newInLatestScan && page.seenInLatestScan);
   const unseenPages = savedPages.filter(page => !page.seenInLatestScan).length;
   const totalKeywords = new Set(latestRecords.map(r => r.keyword.toLowerCase())).size;
   const allSixOverlap = gapRows.filter(row => row.overlap === 6).length;
@@ -384,12 +391,13 @@ export default function Home() {
             firstSeenAt: existing?.firstSeenAt || scanStarted,
             lastSeenAt: Date.now(),
             lastScanId: scanId,
-            seenInLatestScan: true
+            seenInLatestScan: true,
+            newInLatestScan: !existing
           });
         });
         DOMAINS.forEach(domain => {
           old.filter(page => page.domain === domain && !byUrl.has(domain + '|' + page.url)).forEach(page => {
-            next.set(domain + '|' + page.url, { ...page, lastScanId: scanId, seenInLatestScan: false });
+            next.set(domain + '|' + page.url, { ...page, lastScanId: scanId, seenInLatestScan: false, newInLatestScan: false });
           });
         });
         return [...next.values()].sort((a, b) => b.lastSeenAt - a.lastSeenAt);
